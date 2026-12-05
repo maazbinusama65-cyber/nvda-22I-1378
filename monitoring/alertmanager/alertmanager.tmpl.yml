@@ -1,0 +1,24 @@
+# Rendered by entrypoint.sh at container start. __CHANNEL__ comes from SLACK_CHANNEL; the bot token is read from a
+# runtime file (credentials_file), so no secret is ever in this file.
+route:
+  receiver: slack
+  group_by: [alertname]
+  group_wait: 5s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url: https://slack.com/api/chat.postMessage
+        channel: "__CHANNEL__"
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets-rendered/slack_token
+        title: '{{ if eq .Status "firing" }}:rotating_light:{{ else }}:white_check_mark:{{ end }} [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        text: |-
+          {{ range .Alerts }}*{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          severity: {{ .Labels.severity }} | started: {{ .StartsAt.Format "15:04:05 MST" }}
+          {{ end }}

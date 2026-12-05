@@ -1,0 +1,31 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NvdaDataQualityFailures
+        expr: rate(nvda_data_validation_failures_total[5m]) > 0
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "NVDA data validation failures are occurring"
+          description: "Validation failure rate over 5m is {{ $value | printf \"%.4f\" }}/s (nvda_data_validation_failures_total)."
+      - alert: NvdaDriftDetected
+        expr: nvda_drift_detected == 1
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: "NVDA drift detected"
+          description: "nvda_drift_detected has been 1 for 30s; a retrain should be running or gated."
+      - alert: NvdaSubmissionFailures
+        expr: increase(nvda_submission_failures_total[5m]) > 0
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: "NVDA prediction submissions are failing"
+          description: "{{ $value | printf \"%.0f\" }} failed submissions in the last 5m."
+      - alert: NvdaAppDown
+        expr: up{job="nvda-app"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "NVDA app is down"
+          description: "Prometheus cannot scrape app:8000/metrics."
