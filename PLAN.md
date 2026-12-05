@@ -220,3 +220,5 @@ Planned layout (`src/` package `nvda`):
 | When | Change | Why |
 |---|---|---|
 | 0:00 | Initial plan (this commit) | Baseline before any code |
+| 3:45 (Phase 8, partial) | Docs, submission tooling and prompt log built ahead of Phases 4-7; README marks those phases *pending* instead of claiming them | Phase 8 had no dependency on the agent/stack code for these parts; claiming unbuilt features would be unsupported by evidence |
+| 3:45 (Phase 8, partial) | `verify_submission.py` made the gate for required files, `submission.json` keys, `.env` hygiene and secret scan; `challenge.md` left as a scaffold | The individualized exercise is issued by the instructor during the lab and must be answered from my own code |

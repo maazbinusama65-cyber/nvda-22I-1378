@@ -144,3 +144,15 @@ raised when >= 2 of the 3 drift AND the daily return is one of them. Minimum sam
   cutoff, candidate/incumbent/baseline Brier, gate measurements, outcome, versions serving before/after, MLflow
   run id). An exception becomes outcome `failed` with the error text, never a silent success.
 - Tests that need a fixed gate outcome relax only the noise-sensitive gate criteria, as `test_lifecycle.py` does.
+
+## D11. Phase 8: submission tooling and documentation honesty (partial; closing section is added after Phases 4-7 merge)
+- The README states a per-area status (working vs pending) rather than describing the planned system as built, and
+  states the D4/D6 findings (no directional edge, post-hoc serving model) as limitations.
+- `verify_submission.py` treats missing required files, missing `submission.json` keys, a non-ignored or tracked `.env`,
+  a malformed prompt log and any secret-shaped string in tracked files or `evidence/` as failures. An unfilled
+  `challenge.md` and missing replay evidence are warnings (`--strict` makes them failures), because that evidence only
+  exists after a run. Matched secret values are never printed.
+- Test fixtures that look like tokens are assembled at runtime, so the scan has no exemptions and still passes.
+- `prompts.jsonl` P002-P009 are reconstructions from git history and these notes, and say so in each `prompt` field;
+  the original prompt text was not retained. They record only work that happened, including defects found in
+  AI-written code (see P005, P009).
