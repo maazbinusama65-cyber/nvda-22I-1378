@@ -1,0 +1,30 @@
+# Render Blueprint: New > Blueprint > pick this repo. One web service built from the Dockerfile (default `app` stage).
+# Starts in offline mode so it is healthy immediately; the instructor then enters the replay values in the
+# "Replay settings" popup on the home page (needs SETUP_ADMIN_KEY, which Render generates and shows in Environment).
+# A persistent disk is required (SQLite, model registry, evidence), and disks need a paid instance type.
+services:
+  - type: web
+    name: nvda-22i-1378
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: false
+    disk:
+      name: nvda-state
+      mountPath: /state
+      sizeGB: 2
+    envVars:
+      - { key: ROLL_NO, value: 22I-1378 }
+      - { key: DATA_MODE, value: offline }
+      - { key: STATE_DIR, value: /state }
+      - { key: EVIDENCE_PATH, value: /state/evidence }
+      - { key: POLL_SECONDS, value: "5" }
+      - { key: BARS_LIMIT, value: "750" }
+      - { key: SETUP_ADMIN_KEY, generateValue: true }
+      # Optional: set here instead of the popup. Prompted for on first Blueprint sync, never stored in git.
+      - { key: MARKET_API_URL, sync: false }
+      - { key: MARKET_API_TOKEN, sync: false }
+      - { key: SESSION_ID, sync: false }

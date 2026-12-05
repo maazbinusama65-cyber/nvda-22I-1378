@@ -41,6 +41,9 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=nvda:nvda src ./src
 COPY --chown=nvda:nvda scripts ./scripts
+# Development dataset (DVC object md5 42b7634..., the v1 snapshot) so a fresh state volume can train its first model
+# without a host mount. Compose still mounts ./data/raw/nvda.csv over this path.
+COPY --chown=nvda:nvda dvc-remote/files/md5/42/b763422347afac23e5491c4f9b03a7 /data/nvda.csv
 USER nvda
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \

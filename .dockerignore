@@ -4,7 +4,14 @@
 .env.*
 !.env.example
 .dvc/cache
-dvc-remote
+dvc-remote/*
+!dvc-remote/files
+dvc-remote/files/*
+!dvc-remote/files/md5
+dvc-remote/files/md5/*
+!dvc-remote/files/md5/42
+dvc-remote/files/md5/42/*
+!dvc-remote/files/md5/42/b763422347afac23e5491c4f9b03a7
 data
 mlruns
 __pycache__
