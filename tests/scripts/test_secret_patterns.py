@@ -10,7 +10,7 @@ BEARER = "Authorization: Bearer " + "abcdef0123456789abcdef"
 
 
 @pytest.mark.parametrize("secret", [SLACK_BOT, SLACK_APP, HOOK, BEARER,
-                                    "MARKET_API_TOKEN=abcdef0123456789zz"])
+                                    "MARKET_API_" + "TOKEN=abcdef0123456789zz"])
 def test_detects_secret_shapes(secret):
     assert find_secrets(f"x {secret} y"), secret
 

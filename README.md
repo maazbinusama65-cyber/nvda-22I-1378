@@ -118,7 +118,7 @@ and webhook URLs. It exits non-zero on any failure and never prints a matched va
 - **No directional edge has been shown.** Out of sample, no feature-based model beat the historical UP rate
   (DECISIONS D4). Daily direction is close to a coin flip; the base rate in the dev data is 54% UP. The service
   produces probabilities near that base rate. On the 250-row holdout the serving model scored Brier 0.2461
-  against 0.2468 for the base rate. That difference is far inside noise and is not skill.
+  against 0.2468 for the null base-rate model (grader baseline 0.2508). That difference is far inside noise and is not skill.
 - **The serving model was chosen after seeing results** (DECISIONS D6), so that retraining changes something
   real. The pre-registered rule had picked the null base-rate model. This is a post-hoc choice.
 - **The grader baseline is noisy**, so scoring better than it can reflect steadiness rather than prediction.
