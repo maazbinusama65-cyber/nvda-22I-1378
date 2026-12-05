@@ -107,3 +107,40 @@ and its sidecar manifest is detected on load.
 - **Retraining ownership.** The agent calls the injected `Retrainer` on a single worker thread, records
   RETRAIN_REQUESTED/TRAIN/QUALITY_CHECK/PROMOTE|REJECT, reloads the registry on promotion, and re-requests a blocked
   attempt with its original trigger on later events.
+
+## D9. Drift detection thresholds (Phase 5, frozen in `nvda.drift`)
+Feature drift compares the newest 60 sessions with the 250 before them on three series: daily log return,
+20-session rolling volatility and log volume. A feature "drifts" only if PSI >= 0.25 (quintile bins from the
+reference; the conventional "significant shift" cut-off) AND a two-sample KS test rejects at p < 0.001. Drift is
+raised when >= 2 of the 3 drift AND the daily return is one of them. Minimum samples: 150 reference / 40 recent.
+- Why this shape: calibrated only on *stable* data, never on the shifted scenario. Rolling volatility is a
+  20-session average, so 60 rows hold ~3 independent values; its PSI was above 0.25 almost everywhere on both real
+  and synthetic stable data (null false alarms), and real volume is non-stationary (it quadrupled in 2017), so
+  neither is trustworthy alone. Daily returns are close to iid, so they give an honest null; requiring them (plus
+  one corroborating series) removed all false alarms. Measured: 0 alarms over ~2,400 evaluation points
+  (317 on real v1 data every 3 sessions, 6 seeds x 397 synthetic), return PSI never above 0.54 there (KS vetoes it).
+- Cost, stated plainly: detection needs ~60 sessions of the new regime and fades once the shift fills the
+  reference window (the retrain is what resolves it). A slow volatility-only creep is not alarmed.
+- Performance drift: Brier of the newest 60 *matured* predictions (target date <= latest bar; non-finite
+  probabilities and non-0/1 outcomes ignored) vs the Brier of the older matured predictions (>= 60 of them), else
+  the coin-flip 0.25. Alert when it is worse by >= 0.03 (~12% of 0.25; noise at n=60 is roughly 0.01-0.02).
+  Fewer than 60 matured labels: no verdict. Malformed rows never arrive here (dropped by `validate_records`), so
+  they cannot cause drift; they are a data-quality event.
+- None of these numbers were tuned to the test scenario (`shifted_continuation`: 2x volatility, negative drift),
+  which is far outside them.
+
+## D10. Retrain controller policy (Phase 5, `nvda.retrain`)
+- One alert *episode* = consecutive polls with `detected=True`. Only the first poll of an episode starts a
+  retrain (`handle_drift`); a repeated evidence id or a call while training runs reuses the existing result.
+  A rejected or failed run is not retried within the same episode (retrying cannot change a gate verdict on
+  the same data and would churn the audit log); it can recur on the next episode.
+- A BLOCKED attempt (too few labelled rows, decided by `run_training_cycle`) is remembered with its original
+  evidence id and resumed by the next poll once `rows - holdout >= min_train_rows`, even if the alert has cleared.
+- Training runs on a single worker thread over a copy of the bars; the polling thread only reads the registry,
+  and the swap is the registry's atomic `current.json` replace, so the agent keeps serving the incumbent and
+  meeting deadlines. `request()` (the port) blocks for the final outcome and must be called off the polling
+  thread; `start()`/`handle_drift()` return a Future immediately.
+- Evidence: every attempt appends one line to `<registry>/retrains.jsonl` (trigger evidence id, data hash, label
+  cutoff, candidate/incumbent/baseline Brier, gate measurements, outcome, versions serving before/after, MLflow
+  run id). An exception becomes outcome `failed` with the error text, never a silent success.
+- Tests that need a fixed gate outcome relax only the noise-sensitive gate criteria, as `test_lifecycle.py` does.
