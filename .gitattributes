@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+# DVC cache objects are content-addressed: never rewrite their bytes.
+dvc-remote/** binary
+*.csv -text
+*.joblib binary
