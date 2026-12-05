@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from nvda._ports_stub import DriftResult, RetrainOutcome
+from nvda.agent.ports import DriftResult, RetrainOutcome
 from nvda.data.snapshot import canonical_sha256
 from nvda.data.validate import Bar
 from nvda.features import make_dataset
@@ -67,6 +67,10 @@ class RetrainController:
     def request(self, *, trigger_evidence_id: str, bars: Sequence[Bar]) -> RetrainOutcome:
         """Blocking form of the port: returns the final outcome. Call it off the polling thread,
         or use :meth:`start` / :meth:`handle_drift`, which return immediately."""
+        with self._lock:
+            if self._blocked_evidence_id == trigger_evidence_id and not self._enough_data(bars):
+                # The agent re-asks on every event while blocked; answer without a new BLOCKED record.
+                return RetrainOutcome("blocked", ("INSUFFICIENT_TRAIN_ROWS",), None)
         return self.start(trigger_evidence_id=trigger_evidence_id, bars=bars).result()
 
     # ---------------------------------------------------------------- policy
@@ -140,6 +144,7 @@ class RetrainController:
             done: Future[RetrainOutcome] = Future()
             done.set_result(self._finished[evidence_id])
             return done
+        resumed = resumed or evidence_id == self._blocked_evidence_id
         snapshot = [dict(b) for b in bars]  # the caller keeps mutating its list; train on a frozen copy
         self._inflight = self._pool.submit(self._run, evidence_id, snapshot, resumed)
         return self._inflight

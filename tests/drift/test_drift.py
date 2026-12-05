@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from nvda._ports_stub import MaturedPrediction
+from nvda.agent.ports import MaturedPrediction
 from nvda.data.loader import load_clean_csv
 from nvda.data.synth import generate_bars, shifted_continuation
 from nvda.drift import (

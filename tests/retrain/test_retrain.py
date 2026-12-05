@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("mlflow")
 
-from nvda._ports_stub import DriftResult, RetrainOutcome
+from nvda.agent.ports import DriftResult, RetrainOutcome
 from nvda.data.synth import generate_bars, shifted_continuation
 from nvda.drift import DriftDetector
 from nvda.model.gate import GateConfig
@@ -223,4 +223,17 @@ def test_resume_if_ready_without_a_blocked_attempt_is_a_noop(registry, tracking_
     ctl = controller(registry, tracking_uri)
     assert ctl.resume_if_ready(generate_bars(700)) is None
     assert isinstance(RetrainOutcome("failed"), RetrainOutcome)
+    ctl.shutdown()
+
+
+def test_request_while_blocked_does_not_spam_blocked_records_then_resumes(registry, tracking_uri):
+    ctl = controller(registry, tracking_uri)
+    short, longer = generate_bars(300), generate_bars(700)
+
+    assert ctl.request(trigger_evidence_id="ev-p", bars=short).outcome == "blocked"
+    assert ctl.request(trigger_evidence_id="ev-p", bars=short).outcome == "blocked"  # agent re-asks each event
+    assert [e["action"] for e in registry.history()] == ["BLOCKED"]  # still exactly one record
+
+    outcome = ctl.request(trigger_evidence_id="ev-p", bars=longer)
+    assert outcome.outcome == "promoted" and ctl.records[-1]["resumed_after_block"] is True
     ctl.shutdown()

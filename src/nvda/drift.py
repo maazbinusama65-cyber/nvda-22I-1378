@@ -11,7 +11,7 @@ from typing import Any, Sequence
 import numpy as np
 from scipy import stats
 
-from nvda._ports_stub import DriftResult, MaturedPrediction
+from nvda.agent.ports import DriftResult, MaturedPrediction
 from nvda.data.validate import Bar
 
 # ---- feature drift -------------------------------------------------------------------------
