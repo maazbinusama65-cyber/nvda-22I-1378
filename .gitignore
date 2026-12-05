@@ -29,3 +29,6 @@ htmlcov/
 Thumbs.db
 .idea/
 .vscode/
+
+# Model artifacts are produced by training; lineage is kept via manifest + (later) MLflow
+/artifacts/
