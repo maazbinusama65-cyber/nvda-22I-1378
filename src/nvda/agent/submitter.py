@@ -9,6 +9,7 @@ from nvda.agent.logs import EvidenceLogs
 from nvda.agent.source import MarketSource, Reply
 from nvda.agent.store import ACCEPTED, FAILED, PENDING, Store
 from nvda.metrics import Metrics
+from nvda.notify import Notifier, NullNotifier
 
 TERMINAL = {401, 403, 404, 409, 413, 422}
 BASE_BACKOFF, MAX_BACKOFF, OFFLINE_ATTEMPTS = 0.5, 5.0, 3
@@ -26,8 +27,10 @@ def _now() -> datetime:
 
 class Submitter:
     def __init__(self, source: MarketSource, store: Store, logs: EvidenceLogs, metrics: Metrics, *,
-                 sleep: Callable[[float], None] = time.sleep, now: Callable[[], datetime] = _now) -> None:
+                 sleep: Callable[[float], None] = time.sleep, now: Callable[[], datetime] = _now,
+                 notifier: Notifier | None = None) -> None:
         self.source, self.store, self.logs, self.metrics = source, store, logs, metrics
+        self.notifier = notifier or NullNotifier()
         self._sleep, self._now = sleep, now
 
     def submit(self, session_id: str, event_id: str, deadline: datetime | None) -> str:
@@ -50,6 +53,7 @@ class Submitter:
             self.metrics.submission_failures_total.inc()
             if reply.status in TERMINAL:
                 self.store.mark_failed(session_id, event_id, f"HTTP {reply.status}: {reply.body.get('error_code')}")
+                self.notifier.notify("submission", f"event {event_id} refused: HTTP {reply.status} {reply.body.get('error_code')}")
                 return FAILED
             failures += 1
             delay = reply.retry_after if reply.retry_after is not None else min(BASE_BACKOFF * 2 ** (failures - 1), MAX_BACKOFF)

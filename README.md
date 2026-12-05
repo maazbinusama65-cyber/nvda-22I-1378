@@ -76,6 +76,8 @@ justified in [DECISIONS.md](DECISIONS.md).
   and `SESSION_ID`, and saves. Values persist on the disk and the service restarts itself to apply them.
 - The popup is disabled while `SETUP_ADMIN_KEY` is empty, never shows the token again, and locks out repeated wrong keys.
   The Prometheus, Alertmanager and Grafana stack from `compose.yaml` is **not** part of the Render service.
+- Slack on Render: set `SLACK_BOT_TOKEN` and `SLACK_CHANNEL` in the dashboard; the app itself posts (best effort, never
+  logs the token) on drift detected, retrain outcome and a refused submission. In Compose, Alertmanager does this instead.
 
 ## Architecture
 

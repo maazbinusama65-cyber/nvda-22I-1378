@@ -28,6 +28,7 @@ from nvda.data.snapshot import merge_history, safe_canonical_sha256
 from nvda.data.validate import ValidationResult, validate_records
 from nvda.features import build_features
 from nvda.metrics import Metrics
+from nvda.notify import Notifier, NullNotifier
 
 MAX_REFETCH = 3
 MAX_ISSUES_LOGGED = 20
@@ -93,12 +94,14 @@ class Agent:
     def __init__(self, cfg: Config, source: MarketSource, store: Store, logs: EvidenceLogs, serving: ServingProvider,
                  metrics: Metrics, *, drift_checker: DriftChecker | None = None, retrainer: Retrainer | None = None,
                  central_evidence: bool | None = None, sleep: Callable[[float], None] = time.sleep,
-                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc), async_retrain: bool = True) -> None:
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc), async_retrain: bool = True,
+                 notifier: Notifier | None = None) -> None:
         self.cfg, self.source, self.store, self.logs, self.serving, self.metrics = cfg, source, store, logs, serving, metrics
         self.drift_checker = drift_checker or NoDriftChecker()
         self.retrainer = retrainer or NoRetrainer()
         self.queue = EvidenceQueue(store, logs, central=cfg.is_replay if central_evidence is None else central_evidence)
-        self.submitter = Submitter(source, store, logs, metrics, sleep=sleep, now=now)
+        self.notifier = notifier or NullNotifier()
+        self.submitter = Submitter(source, store, logs, metrics, sleep=sleep, now=now, notifier=self.notifier)
         self._now = now
         self.status = AgentStatus()
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="retrain") if async_retrain else None
@@ -300,6 +303,8 @@ class Agent:
         self.store.set_kv("drift_prev", "1" if drift.detected else "0")
         pending = self.store.get_kv("retrain_pending")
         ctx.retrain_wanted = (drift.detected and not previous) or pending is not None
+        if drift.detected and not previous:
+            self.notifier.notify("drift", f"drift detected ({drift.kind}) at event {ctx.event_id}; a retrain was requested")
 
     def _tool_retrain(self, ctx: EventContext, _: policy.Choice) -> None:
         ctx.retrain_requested = True
@@ -333,6 +338,7 @@ class Agent:
             self._log("RETRAIN_REQUESTED", "BLOCKED", None, event_id=event_id, details={**base, "reasons": reasons})
             return
         self.store.delete_kv("retrain_pending")
+        self.notifier.notify("retrain", f"retrain {result.outcome}" + (f" ({result.version})" if result.version else ""))
         self.metrics.retrains_total.labels(outcome=result.outcome if result.outcome in ("promoted", "rejected") else "failed").inc()
         if result.outcome == "failed":
             self._log("TRAIN", "FAILED", None, event_id=event_id, details={**base, "reasons": reasons})

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from nvda.agent.store import Store
 from nvda.config import Config
 from nvda.data.loader import load_clean_csv
 from nvda.metrics import Metrics
+from nvda.notify import SlackNotifier
 from nvda.model.registry import ModelRegistry
 
 log = logging.getLogger(__name__)
@@ -61,7 +63,8 @@ class Runtime:
         self.agent: Agent | None = None
         if self.source is not None:
             self.agent = Agent(cfg, self.source, self.store, self.logs, self.serving, self.metrics,
-                               drift_checker=self.drift_checker, retrainer=self.retrainer, central_evidence=cfg.is_replay)
+                               drift_checker=self.drift_checker, retrainer=self.retrainer, central_evidence=cfg.is_replay,
+                               notifier=SlackNotifier.from_env(os.environ))
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
         self._bootstrap, self._autostart = bootstrap, autostart
