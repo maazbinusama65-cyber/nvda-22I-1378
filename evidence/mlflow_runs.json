@@ -1,0 +1,78 @@
+[
+  {
+    "experiment_id": "477144176481975918",
+    "metrics": {
+      "baseline_brier": 0.24829861111111112,
+      "candidate_brier": 0.24506449754131013,
+      "n_eval": 120.0
+    },
+    "params": {
+      "candidate": "shrunk_c0.01_l0.25",
+      "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+      "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+      "gate_holdout_rows": "120",
+      "gate_max_baseline_excess": "0.0",
+      "gate_min_eval_rows": "100",
+      "gate_min_improvement": "0.0005",
+      "gate_min_train_rows": "250",
+      "git_sha": "d5d8c301d1b4b4eb34df055e94bbcf7fa3b69235",
+      "incumbent_version": "none",
+      "last_bar": "2018-02-07",
+      "n_rows": "1199",
+      "trigger": "manual"
+    },
+    "run_id": "61f1c5d2680b416a8c7e76b81eace786",
+    "run_name": "salty-hound-644",
+    "status": "3",
+    "tags": {
+      "candidate_version": "nvda-v1",
+      "decision": "promoted",
+      "mlflow.runName": "salty-hound-644",
+      "mlflow.source.git.branch": "main",
+      "mlflow.source.git.commit": "d5d8c301d1b4b4eb34df055e94bbcf7fa3b69235",
+      "mlflow.source.git.repoURL": "https://github.com/maazbinusama65-cyber/nvda-22I-1378.git",
+      "mlflow.source.name": "scripts/train.py",
+      "mlflow.source.type": "LOCAL",
+      "mlflow.user": "maazb",
+      "model_version": "nvda-v1"
+    }
+  },
+  {
+    "experiment_id": "477144176481975918",
+    "metrics": {
+      "baseline_brier": 0.2549444444444445,
+      "candidate_brier": 0.2569324280268838,
+      "incumbent_brier": 0.25895930239160075,
+      "n_eval": 120.0
+    },
+    "params": {
+      "candidate": "shrunk_c0.01_l0.25",
+      "data_sha256": "3900fc1441cd913d9106ebb71f7bf5cbff7b4edb3b1e1eec003b67ae2386a8fe",
+      "dvc_md5": "63a7328c5cfa770afd31878d8ba6a0ad",
+      "gate_holdout_rows": "120",
+      "gate_max_baseline_excess": "0.0",
+      "gate_min_eval_rows": "100",
+      "gate_min_improvement": "0.0005",
+      "gate_min_train_rows": "250",
+      "git_sha": "d5d8c301d1b4b4eb34df055e94bbcf7fa3b69235",
+      "incumbent_version": "nvda-v1",
+      "last_bar": "2018-09-05",
+      "n_rows": "1349",
+      "trigger": "data_v2"
+    },
+    "run_id": "b046b76ce87b47ddbe6cd50b8a44b7ce",
+    "run_name": "kindly-trout-259",
+    "status": "3",
+    "tags": {
+      "candidate_version": "nvda-v2",
+      "decision": "rejected",
+      "mlflow.runName": "kindly-trout-259",
+      "mlflow.source.git.branch": "main",
+      "mlflow.source.git.commit": "d5d8c301d1b4b4eb34df055e94bbcf7fa3b69235",
+      "mlflow.source.git.repoURL": "https://github.com/maazbinusama65-cyber/nvda-22I-1378.git",
+      "mlflow.source.name": "scripts/train.py",
+      "mlflow.source.type": "LOCAL",
+      "mlflow.user": "maazb"
+    }
+  }
+]
