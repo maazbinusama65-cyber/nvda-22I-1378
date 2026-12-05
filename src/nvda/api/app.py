@@ -3,19 +3,23 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Callable
 
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 
 from nvda.agent.runtime import Runtime
+from nvda.api.setup import build_setup_router
 from nvda.config import Config
 from nvda.metrics import Metrics
+from nvda.overrides import effective_env
 
 
 def create_app(cfg: Config | None = None, *, runtime: Runtime | None = None, bootstrap: bool = False,
-               autostart: bool = True) -> FastAPI:
-    config = cfg or (runtime.cfg if runtime else Config.from_env(os.environ))
+               autostart: bool = True, setup_admin_key: str | None = None,
+               restart: Callable[[], None] | None = None, needs_setup: bool = False) -> FastAPI:
+    config = cfg or (runtime.cfg if runtime else Config.from_env(effective_env(os.environ)))
+    admin_key = os.environ.get("SETUP_ADMIN_KEY", "") if setup_admin_key is None else setup_admin_key
     rt = runtime or Runtime(config, metrics=Metrics(), bootstrap=bootstrap, autostart=autostart)
 
     @asynccontextmanager
@@ -28,6 +32,8 @@ def create_app(cfg: Config | None = None, *, runtime: Runtime | None = None, boo
 
     app = FastAPI(title="NVDA Market Intelligence", lifespan=lifespan)
     app.state.runtime = rt
+    app.include_router(build_setup_router(config, admin_key=admin_key.strip(), restart=restart,
+                                          needs_setup=needs_setup))
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -66,4 +72,4 @@ def create_app(cfg: Config | None = None, *, runtime: Runtime | None = None, boo
 
 def app_from_env() -> FastAPI:
     """Uvicorn factory: `uvicorn nvda.api.app:app_from_env --factory`."""
-    return create_app(Config.from_env(os.environ), bootstrap=True)
+    return create_app(Config.from_env(effective_env(os.environ)), bootstrap=True)

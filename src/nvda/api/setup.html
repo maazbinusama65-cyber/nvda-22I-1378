@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVDA Market Intelligence</title>
+<style nonce="__NONCE__">
+  :root {
+    --paper: #f4f1ea; --ink: #1c1b18; --muted: #6b675d; --line: #d9d3c4; --panel: #fffdf8;
+    --accent: #0b6e4f; --accent-ink: #ffffff; --warn: #a4471a; --bad: #9b1c1c;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 var(--sans); background: var(--paper); color: var(--ink); }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 24px; }
+  .kicker { font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 6px 0 4px; font-size: clamp(2rem, 1.4rem + 2.5vw, 3.1rem); line-height: 1.05; letter-spacing: -.02em; }
+  p.lede { margin: 0 0 32px; color: var(--muted); max-width: 52ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; }
+  .tile b { display: block; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .tile span { display: block; margin-top: 4px; font: 600 18px var(--mono); overflow-wrap: anywhere; }
+  .banner { display: none; margin: 0 0 24px; padding: 12px 16px; border-left: 4px solid var(--warn); background: #fbeee4; }
+  .banner.show { display: block; }
+  button { font: 600 15px var(--sans); padding: 11px 20px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); }
+  button:hover { background: #000; color: #fff; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--ink); background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgba(28, 27, 24, .55); }
+  .dlg-head { padding: 20px 24px 12px; border-bottom: 1px solid var(--line); }
+  .dlg-head h2 { margin: 0; font-size: 1.25rem; }
+  .dlg-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  form { padding: 16px 24px 24px; display: grid; gap: 14px; }
+  label { display: grid; gap: 4px; font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  input, select { font: 15px var(--mono); padding: 10px 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); text-transform: none; letter-spacing: 0; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font: 12px var(--sans); text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .msg { min-height: 1.4em; font-size: 14px; }
+  .msg.err { color: var(--bad); } .msg.ok { color: var(--accent); }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+  .actions .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .actions .primary:hover { background: #07533b; }
+  @media (prefers-reduced-motion: no-preference) { dialog[open] { animation: rise .18s ease-out; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Roll no. __ROLL__ &middot; market intelligence service</div>
+  <h1>NVDA direction service</h1>
+  <p class="lede">Daily next-session direction calls with drift monitoring and gated retraining. Instructors can point this
+    instance at the replay market API without editing any files.</p>
+
+  <div id="banner" class="banner" role="status">Replay mode is not configured yet. Open the settings to enter the market API details.</div>
+
+  <div class="grid" aria-live="polite">
+    <div class="tile"><b>Health</b><span id="t-health">&hellip;</span></div>
+    <div class="tile"><b>Model</b><span id="t-model">&hellip;</span></div>
+    <div class="tile"><b>Agent state</b><span id="t-agent">&hellip;</span></div>
+    <div class="tile"><b>Last event</b><span id="t-event">&hellip;</span></div>
+  </div>
+
+  <button id="open-settings" type="button">Replay settings</button>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-head">
+    <h2 id="dlg-title">Replay settings</h2>
+    <p>Saved on the server and applied after an automatic restart. The token is never shown again.</p>
+  </div>
+  <form id="form" autocomplete="off">
+    <label>Admin key
+      <input id="f-key" type="password" required autocomplete="off" spellcheck="false">
+    </label>
+    <label>Data mode
+      <select id="f-mode"><option value="replay">replay</option><option value="offline">offline</option></select>
+    </label>
+    <label>Market API URL (MARKET_API_URL)
+      <input id="f-url" type="url" placeholder="https://market.example.edu" spellcheck="false">
+      <span class="hint">Base URL without /v1.</span>
+    </label>
+    <label>Instructor token (MARKET_API_TOKEN)
+      <input id="f-token" type="password" autocomplete="off" spellcheck="false">
+      <span class="hint" id="token-hint">Required for replay.</span>
+    </label>
+    <label>Session id (SESSION_ID)
+      <input id="f-session" type="text" spellcheck="false" maxlength="128">
+    </label>
+    <div class="row">
+      <label>Poll seconds<input id="f-poll" type="number" min="0.1" step="0.1" placeholder="5"></label>
+      <label>Bars limit<input id="f-bars" type="number" min="1" max="1500" step="1" placeholder="750"></label>
+    </div>
+    <div id="msg" class="msg" role="status"></div>
+    <div class="actions">
+      <button id="load" class="ghost" type="button">Load saved</button>
+      <button id="cancel" class="ghost" type="button">Close</button>
+      <button id="save" class="primary" type="submit">Save and restart</button>
+    </div>
+  </form>
+</dialog>
+
+<script nonce="__NONCE__">
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var dlg = $("dlg"), msg = $("msg");
+
+  function say(text, kind) { msg.textContent = text; msg.className = "msg" + (kind ? " " + kind : ""); }
+  function getJson(url, headers) {
+    return fetch(url, { headers: headers || {}, cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, status: r.status, body: b }; });
+    });
+  }
+
+  function refreshTiles() {
+    getJson("/health").then(function (r) { $("t-health").textContent = r.ok ? "ok" : "down"; })
+      .catch(function () { $("t-health").textContent = "restarting"; });
+    getJson("/ready").then(function (r) { $("t-model").textContent = r.body.model_version || "none yet"; }).catch(function () {});
+    getJson("/agent/status").then(function (r) {
+      $("t-agent").textContent = r.body.state || "-";
+      $("t-event").textContent = r.body.last_event_id || "none yet";
+    }).catch(function () {});
+  }
+
+  function loadState() {
+    return getJson("/setup/state").then(function (r) {
+      $("banner").classList.toggle("show", !!r.body.needs_setup);
+      $("open-settings").disabled = !r.body.enabled;
+      $("open-settings").title = r.body.enabled ? "" : "Set SETUP_ADMIN_KEY on the server to enable settings";
+      if (r.body.needs_setup && r.body.enabled && !dlg.open) { dlg.showModal(); }
+    });
+  }
+
+  function loadSaved() {
+    var key = $("f-key").value;
+    if (!key) { say("Enter the admin key first.", "err"); return; }
+    getJson("/setup/status", { "X-Admin-Key": key }).then(function (r) {
+      if (!r.ok) { say(r.body.detail || "Could not load settings.", "err"); return; }
+      $("f-mode").value = r.body.data_mode === "replay" ? "replay" : "offline";
+      $("f-url").value = r.body.market_api_url || "";
+      $("f-session").value = r.body.session_id || "";
+      $("f-poll").value = r.body.poll_seconds || "";
+      $("f-bars").value = r.body.bars_limit || "";
+      $("token-hint").textContent = r.body.token_set ? "A token is saved. Leave blank to keep it." : "Required for replay.";
+      say("Loaded saved settings.", "ok");
+    }).catch(function () { say("Server not reachable.", "err"); });
+  }
+
+  function waitForRestart(tries) {
+    getJson("/health").then(function (r) {
+      if (r.ok && tries < 28) { setTimeout(function () { waitForRestart(tries + 1); }, 1500); return; }
+      if (r.ok) { say("Saved. Service is back up.", "ok"); refreshTiles(); loadState(); }
+    }).catch(function () { setTimeout(function () { waitForRestart(tries + 1); }, 1500); });
+  }
+
+  function waitUntilDown(tries) {
+    getJson("/health").then(function () {
+      if (tries < 8) { setTimeout(function () { waitUntilDown(tries + 1); }, 700); } else { waitForRestart(0); }
+    }).catch(function () { waitForRestart(0); });
+  }
+
+  $("open-settings").addEventListener("click", function () { say(""); dlg.showModal(); });
+  $("cancel").addEventListener("click", function () { $("f-key").value = ""; $("f-token").value = ""; dlg.close(); });
+  $("load").addEventListener("click", loadSaved);
+
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var body = { data_mode: $("f-mode").value, market_api_url: $("f-url").value, market_api_token: $("f-token").value,
+                 session_id: $("f-session").value };
+    if ($("f-poll").value) { body.poll_seconds = Number($("f-poll").value); }
+    if ($("f-bars").value) { body.bars_limit = parseInt($("f-bars").value, 10); }
+    $("save").disabled = true; say("Saving...");
+    fetch("/setup/apply", { method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-Admin-Key": $("f-key").value }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (r) {
+        $("save").disabled = false;
+        if (!r.ok) { say(typeof r.body.detail === "string" ? r.body.detail : "Please check the values.", "err"); return; }
+        $("f-token").value = ""; $("f-key").value = "";
+        say("Saved. Restarting the service...", "ok");
+        waitUntilDown(0);
+      })
+      .catch(function () { $("save").disabled = false; say("Server not reachable.", "err"); });
+  });
+
+  refreshTiles(); loadState(); setInterval(refreshTiles, 10000);
+})();
+</script>
+</body>
+</html>

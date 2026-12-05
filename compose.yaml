@@ -21,6 +21,7 @@ services:
       BARS_LIMIT: ${BARS_LIMIT:-750}
       EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      SETUP_ADMIN_KEY: ${SETUP_ADMIN_KEY:-}
       STATE_DIR: /state
     volumes:
       - app_state:/state
