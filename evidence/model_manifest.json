@@ -1,0 +1,57 @@
+{
+  "created_utc": "2026-12-05T06:24:54Z",
+  "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+  "extra": {
+    "candidate": "shrunk_c0.01_l0.25",
+    "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+    "gate": {
+      "criteria": {
+        "holdout_rows": 120,
+        "max_baseline_excess": 0.0,
+        "min_eval_rows": 100,
+        "min_improvement": 0.0005,
+        "min_train_rows": 250
+      },
+      "measured": {
+        "baseline_brier": 0.24829861111111112,
+        "candidate_brier": 0.24506449754131013,
+        "incumbent_brier": null,
+        "n_eval": 120,
+        "train_cutoff": "2017-08-16"
+      },
+      "promote": true,
+      "reasons": [
+        "PASSED"
+      ]
+    },
+    "mlflow_run_id": "61f1c5d2680b416a8c7e76b81eace786"
+  },
+  "feature_columns": [
+    "ret_1",
+    "ret_2",
+    "ret_3",
+    "ret_5",
+    "ret_10",
+    "ret_20",
+    "vol_5",
+    "vol_10",
+    "vol_20",
+    "volz_20",
+    "volz_60",
+    "range_pct",
+    "oc_ret",
+    "close_loc",
+    "ma20_dist",
+    "is_monday",
+    "is_friday"
+  ],
+  "libraries": {
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "python": "3.12.10",
+    "scikit_learn": "1.9.1"
+  },
+  "model_sha256": "1b50ceaa89a95bb58accec34ed36a167f8233bff847fa2fc9f944630e62f13b4",
+  "model_version": "nvda-v1",
+  "trained_through": "2018-02-07"
+}

@@ -24,16 +24,17 @@ Skill = 1 - Brier(model) / Brier(grader baseline); positive means better than th
 
 Chosen by the one-standard-error rule (simplest model within one SE of the best mean Brier): **base_rate_all**.
 
-## Holdout (chosen model only, scored once)
+## Holdout (rule's pick and the serving model, scored once each)
 
 | candidate | Brier | SE | skill vs grader baseline | 95% block-bootstrap CI | log loss | acc | bal acc |
 |---|---|---|---|---|---|---|---|
+| shrunk_c0.01_l0.25 | 0.2461 | 0.0023 | +1.85% | [+0.30%, +3.06%] | 0.6854 | 0.564 | 0.500 |
 | base_rate_all **(chosen)** | 0.2468 | 0.0019 | +1.60% | [+0.22%, +2.64%] | 0.6867 | 0.564 | 0.500 |
 
-Chosen model on holdout: Brier 0.2468 vs grader baseline 0.2508
+Serving model on holdout: Brier 0.2461 vs grader baseline 0.2508
 vs constant 0.5 0.2500.
 
 ## Serving model
 
-`nvda-v1`: base_rate_all, fitted on all 1199 labelled rows, trained_through `2018-02-07`,
-model_sha256 `b09cf3baaf617c40caf49731f00cea36b7755b3649d5efedbd9ac773a1c9a48d`.
+`nvda-v1`: shrunk_c0.01_l0.25 (rule picked base_rate_all), fitted on all 1199 labelled rows, trained_through `2018-02-07`,
+model_sha256 `1b50ceaa89a95bb58accec34ed36a167f8233bff847fa2fc9f944630e62f13b4`.

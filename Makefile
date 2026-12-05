@@ -1,9 +1,12 @@
 PYTHON ?= python
 
-.PHONY: test data-synth
+.PHONY: test train data-synth
 
 test:
 	$(PYTHON) -m pytest --cov --cov-report=term-missing
+
+train:
+	$(PYTHON) scripts/train.py
 
 # Stand-in data until the instructor's real CSV is supplied. NOT market data.
 data-synth:

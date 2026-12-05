@@ -41,13 +41,49 @@
         0.02638493473903761
       ],
       "skill_vs_baseline": 0.016028968079976558
+    },
+    "shrunk_c0.01_l0.25": {
+      "constant_half": {
+        "accuracy": 0.436,
+        "balanced_accuracy": 0.5,
+        "brier": 0.25,
+        "log_loss": 0.6931471805599454,
+        "mean_p": 0.5,
+        "n": 250,
+        "up_rate": 0.564
+      },
+      "grader_baseline": {
+        "accuracy": 0.536,
+        "balanced_accuracy": 0.48766998503481035,
+        "brier": 0.2507755555555556,
+        "log_loss": 0.6948822215164071,
+        "mean_p": 0.5625333333333333,
+        "n": 250,
+        "up_rate": 0.564
+      },
+      "mean_brier": 0.24612436277855818,
+      "model": {
+        "accuracy": 0.564,
+        "balanced_accuracy": 0.5,
+        "brier": 0.24612436277855818,
+        "log_loss": 0.6853717535150481,
+        "mean_p": 0.5394203292009719,
+        "n": 250,
+        "up_rate": 0.564
+      },
+      "se": 0.0023162078336209048,
+      "skill_ci95": [
+        0.003041103967530057,
+        0.030630880517503914
+      ],
+      "skill_vs_baseline": 0.018547233468164004
     }
   },
   "manifest": {
-    "created_utc": "2026-12-05T06:12:23Z",
+    "created_utc": "2026-12-05T06:13:36Z",
     "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
     "extra": {
-      "candidate": "base_rate_all",
+      "candidate": "shrunk_c0.01_l0.25",
       "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
       "holdout_metrics": {
         "constant_half": {
@@ -68,23 +104,24 @@
           "n": 250,
           "up_rate": 0.564
         },
-        "mean_brier": 0.2467558821803172,
+        "mean_brier": 0.24612436277855818,
         "model": {
           "accuracy": 0.564,
           "balanced_accuracy": 0.5,
-          "brier": 0.2467558821803172,
-          "log_loss": 0.6866502540186495,
-          "mean_p": 0.5358965321791903,
+          "brier": 0.24612436277855818,
+          "log_loss": 0.6853717535150481,
+          "mean_p": 0.5394203292009719,
           "n": 250,
           "up_rate": 0.564
         },
-        "se": 0.00188877484376066,
+        "se": 0.0023162078336209048,
         "skill_ci95": [
-          0.0021939477623046377,
-          0.02638493473903761
+          0.003041103967530057,
+          0.030630880517503914
         ],
-        "skill_vs_baseline": 0.016028968079976558
+        "skill_vs_baseline": 0.018547233468164004
       },
+      "rule_choice": "base_rate_all",
       "selection_metrics": {
         "constant_half": {
           "accuracy": 0.4397590361445783,
@@ -104,22 +141,22 @@
           "n": 498,
           "up_rate": 0.5602409638554217
         },
-        "mean_brier": 0.2481311465659139,
+        "mean_brier": 0.24833237089391108,
         "model": {
-          "accuracy": 0.5602409638554217,
-          "balanced_accuracy": 0.5,
-          "brier": 0.2481311465659139,
-          "log_loss": 0.6894067811512072,
-          "mean_p": 0.5187467958571126,
+          "accuracy": 0.5542168674698795,
+          "balanced_accuracy": 0.5014975204988461,
+          "brier": 0.24833237089391108,
+          "log_loss": 0.6898097947641109,
+          "mean_p": 0.5227489998480335,
           "n": 498,
           "up_rate": 0.5602409638554217
         },
-        "se": 0.0008411820775617388,
+        "se": 0.0013063586359268653,
         "skill_ci95": [
-          -0.011133744460560613,
-          0.026721799381063647
+          -0.013015298834075378,
+          0.026673588951923642
         ],
-        "skill_vs_baseline": 0.008956892723126164
+        "skill_vs_baseline": 0.008153196830699927
       },
       "train_rows": 1199
     },
@@ -148,7 +185,7 @@
       "python": "3.12.10",
       "scikit_learn": "1.9.1"
     },
-    "model_sha256": "b09cf3baaf617c40caf49731f00cea36b7755b3649d5efedbd9ac773a1c9a48d",
+    "model_sha256": "1b50ceaa89a95bb58accec34ed36a167f8233bff847fa2fc9f944630e62f13b4",
     "model_version": "nvda-v1",
     "trained_through": "2018-02-07"
   },
@@ -585,5 +622,6 @@
       ],
       "skill_vs_baseline": -0.006083953916808715
     }
-  }
+  },
+  "serving": "shrunk_c0.01_l0.25"
 }

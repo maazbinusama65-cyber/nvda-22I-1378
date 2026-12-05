@@ -63,3 +63,25 @@ Carried into later phases (not bugs today):
   manifest, fall back to retraining instead of loading; never assert identical model hashes across retrains.
 - `BaseRate(60)` is refit every 21 rows in evaluation while the grader baseline updates daily, so its
   walk-forward score slightly understates a daily-refit version. Matters only if serving retrains per day.
+
+## D6. Serving model: feature-based, chosen after seeing results
+The pre-registered rule picked `base_rate_all`. I instead serve `shrunk_c0.01_l0.25` (logistic regression shrunk
+75% toward the base rate) so that drift-triggered retraining changes something real. This is a **post-hoc
+requirement, not something the rule found**. Evidence it costs nothing measurable: on selection it was within
+one SE of the winner (Brier 0.2483 vs 0.2481); on the holdout it scored 0.2461 vs 0.2468. Both are far inside
+noise; neither shows directional skill. The null model stays available as a fallback candidate.
+
+## D7. Promotion gate (frozen in `nvda.model.gate.FROZEN_GATE`)
+A candidate is fitted on all rows before the most recent 120 labelled rows, then scored with the incumbent and
+the grader baseline on those same 120 rows. Promote only if ALL hold:
+- at least 100 scored rows and at least 250 training rows before the holdout (else no decision: BLOCKED);
+- candidate Brier beats the incumbent's by at least 0.0005 (about 0.2% of the 0.25 coin-flip loss), so noise
+  alone does not cause model churn;
+- candidate Brier is no worse than the grader baseline's;
+- metrics are finite.
+The first model has no incumbent and only has to match the baseline. A rejected candidate leaves the incumbent
+serving (that is the fallback); `ModelRegistry.rollback` restores the previous version. If the incumbent had
+already seen some holdout rows its score is flattered, which makes promotion harder, never easier.
+Every outcome (PROMOTE / REJECT / BLOCKED / ROLLBACK) is appended to `promotions.jsonl` with the MLflow run id,
+data hashes and the full gate measurements. `current.json` pins the serving model's SHA-256 so swapping the file
+and its sidecar manifest is detected on load.

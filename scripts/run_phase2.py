@@ -34,6 +34,9 @@ HOLDOUT = 250
 INITIAL_TRAIN = 450
 BLOCK = 21
 MODEL_VERSION = "nvda-v1"
+# Post-hoc requirement (see DECISIONS.md D6): serve a feature-based model so retraining is meaningful.
+# It was statistically tied with the rule's pick (within one SE), so this costs no measurable accuracy.
+SERVING = "shrunk_c0.01_l0.25"
 
 
 def dvc_md5(dvc_file: Path) -> str | None:
@@ -104,10 +107,13 @@ def main() -> None:
     chosen = select_model(summaries)
 
     # The holdout is scored exactly once, for the chosen model only.
-    holdout = {chosen: evaluate(walk_forward(dataset, registry[chosen][1], start=hold_start, end=n, block=BLOCK), 2)}
+    holdout = {
+        name: evaluate(walk_forward(dataset, registry[name][1], start=hold_start, end=n, block=BLOCK), 2)
+        for name in dict.fromkeys([chosen, SERVING])
+    }
 
     # Final serving model: fit on every labelled row; its training cutoff is the last known bar date.
-    final = registry[chosen][1]().fit(dataset.X, dataset.y)
+    final = registry[SERVING][1]().fit(dataset.X, dataset.y)
     trained_through = str(dataset.label_dates.max())
     manifest = save_model(
         final,
@@ -117,11 +123,12 @@ def main() -> None:
         data_sha256=canonical_sha256(bars),
         feature_columns=list(FEATURE_COLUMNS),
         extra={
-            "candidate": chosen,
+            "candidate": SERVING,
+            "rule_choice": chosen,
             "dvc_md5": dvc_md5(ROOT / "data/raw/nvda.csv.dvc"),
             "train_rows": n,
-            "selection_metrics": selection[chosen],
-            "holdout_metrics": holdout[chosen],
+            "selection_metrics": selection[SERVING],
+            "holdout_metrics": holdout[SERVING],
         },
     )
 
@@ -129,6 +136,7 @@ def main() -> None:
     payload = {
         "config": {"holdout": HOLDOUT, "initial_train": INITIAL_TRAIN, "block": BLOCK},
         "chosen": chosen,
+        "serving": SERVING,
         "selection": selection,
         "holdout": holdout,
         "manifest": manifest,
@@ -165,16 +173,16 @@ Skill = 1 - Brier(model) / Brier(grader baseline); positive means better than th
 
 Chosen by the one-standard-error rule (simplest model within one SE of the best mean Brier): **{chosen}**.
 
-## Holdout (chosen model only, scored once)
+## Holdout (rule's pick and the serving model, scored once each)
 
 {table([row(k, v) for k, v in sorted(holdout.items(), key=lambda kv: kv[1]['mean_brier'])], header)}
 
-Chosen model on holdout: Brier {ref['model']['brier']:.4f} vs grader baseline {ref['grader_baseline']['brier']:.4f}
+Serving model on holdout: Brier {holdout[SERVING]['model']['brier']:.4f} vs grader baseline {ref['grader_baseline']['brier']:.4f}
 vs constant 0.5 {ref['constant_half']['brier']:.4f}.
 
 ## Serving model
 
-`{MODEL_VERSION}`: {chosen}, fitted on all {n} labelled rows, trained_through `{trained_through}`,
+`{MODEL_VERSION}`: {SERVING} (rule picked {chosen}), fitted on all {n} labelled rows, trained_through `{trained_through}`,
 model_sha256 `{manifest['model_sha256']}`.
 """
     (args.evidence / "phase2_results.md").write_text(report, encoding="utf-8")
