@@ -73,3 +73,35 @@ def test_mlflow_summary_from_file_store(tmp_path):
     assert summary[0]["metrics"]["brier"] == 0.245
     assert summary[0]["params"]["candidate"] == "shrunk_c0.01_l0.25"
     assert "mlflow_runs.json" in report.copied
+
+
+def make_real_layout(tmp_path: Path) -> tuple[Path, Path]:
+    """Mirrors what `python -m nvda.api` writes: EVIDENCE_PATH logs + snapshots/<session>/, STATE_DIR registry."""
+    ev, state = tmp_path / "ev", tmp_path / "state"
+    for name in ("agent_events.jsonl", "predictions.jsonl", "agent_receipts.jsonl"):
+        write(ev / name, '{"event_id":"evt-0001"}\n')
+    write(ev / "snapshots" / "mock-session" / "evt-0001-f4d304dac2bb.json", '{"bars":[]}')
+    reg = state / "registry"
+    write(reg / "current.json", json.dumps({"version": "nvda-v1", "history": ["nvda-v1"]}))
+    write(reg / "promotions.jsonl", '{"action":"PROMOTE"}\n')
+    write(reg / "versions" / "nvda-v1" / "model.json", '{"model_version":"nvda-v1","model_sha256":"ab"}')
+    (reg / "versions" / "nvda-v1" / "model.joblib").write_bytes(b"\x00binary")
+    return ev, state
+
+
+def test_real_agent_layout_including_registry_manifest(tmp_path):
+    ev, state = make_real_layout(tmp_path)
+    out = tmp_path / "out"
+    report = ee.export_evidence([ev, state], out)
+    assert report.missing == ["mlflow_runs.json"]
+    assert (out / "snapshots" / "mock-session" / "evt-0001-f4d304dac2bb.json").is_file()
+    manifest = json.loads((out / "model_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["model_version"] == "nvda-v1"
+    assert not list(out.rglob("*.joblib"))  # model binaries are not evidence to copy
+
+
+def test_no_registry_manifest_is_reported_missing(tmp_path):
+    ev, state = make_real_layout(tmp_path)
+    (state / "registry" / "current.json").unlink()
+    report = ee.export_evidence([ev, state], tmp_path / "out")
+    assert "model_manifest.json" in report.missing

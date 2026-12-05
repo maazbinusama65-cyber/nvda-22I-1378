@@ -98,12 +98,30 @@ def summarize_mlruns(mlruns: Path) -> list[dict]:
     return runs
 
 
+def _registry_manifest(sources: list[Path]) -> Path | None:
+    """The serving model's sidecar manifest: registry/current.json -> registry/versions/<v>/model.json."""
+    for src in sources:
+        if not src.is_dir():
+            continue
+        for current in sorted(src.rglob("current.json")):
+            try:
+                version = json.loads(current.read_text(encoding="utf-8"))["version"]
+            except (KeyError, ValueError, OSError):
+                continue
+            sidecar = current.parent / "versions" / str(version) / "model.json"
+            if sidecar.is_file():
+                return sidecar
+    return None
+
+
 def export_evidence(sources: list[Path], out: Path, mlruns: Path | None = None) -> ExportReport:
     report = ExportReport()
     out = Path(out)
     sources = [Path(s) for s in sources]
     for name in EVIDENCE_FILES:
         hit = _find_file(sources, name)
+        if hit is None and name == "model_manifest.json":
+            hit = _registry_manifest(sources)
         if hit is None:
             report.missing.append(name)
         elif hit.resolve() != (out / name).resolve():

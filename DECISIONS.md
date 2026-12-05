@@ -156,3 +156,7 @@ raised when >= 2 of the 3 drift AND the daily return is one of them. Minimum sam
 - `prompts.jsonl` P002-P009 are reconstructions from git history and these notes, and say so in each `prompt` field;
   the original prompt text was not retained. They record only work that happened, including defects found in
   AI-written code (see P005, P009).
+- Update after Phase 4 and CI merged: `export_evidence.py` was run once against a real `python -m nvda.api` session
+  talking to the mock market (3 events). It exports the three agent logs, `snapshots/<session>/`, and the serving
+  model's manifest read from `registry/current.json` -> `versions/<v>/model.json` (the agent writes no
+  `model_manifest.json`). That output used simulated data and is deliberately not committed as replay evidence.
