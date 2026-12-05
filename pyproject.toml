@@ -1,0 +1,17 @@
+[project]
+name = "nvda-market-intelligence"
+version = "0.1.0"
+description = "Self-operating NVDA next-session direction service (MLOps open lab, roll no. 22I-1378)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.coverage.run]
+source = ["src/nvda"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
