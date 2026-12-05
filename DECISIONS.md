@@ -85,3 +85,25 @@ already seen some holdout rows its score is flattered, which makes promotion har
 Every outcome (PROMOTE / REJECT / BLOCKED / ROLLBACK) is appended to `promotions.jsonl` with the MLflow run id,
 data hashes and the full gate measurements. `current.json` pins the serving model's SHA-256 so swapping the file
 and its sidecar manifest is detected on load.
+
+## D8. Agent policy, safety rules and frozen constants (Phase 4)
+- **Abstain only when unsafe.** `INVALID_DATA`: the as-of bar is missing/malformed, or any validation *error* falls inside
+  the feature look-back (61 rows) or has no usable date. A malformed row older than that does not abstain: it cannot
+  change today's features. `INSUFFICIENT_DATA`: the as-of feature row is incomplete (<60 clean rows).
+  `MODEL_UNAVAILABLE`: no registry model and no fallback could be fitted, or the model returned a non-finite probability.
+  `DRIFT_UNSAFE`: drift statistic >= 3x its own threshold (`policy.EXTREME_DRIFT_FACTOR`, frozen in code). Below that the
+  incumbent keeps predicting with `drift_detected=true` while the retrain runs off the polling path.
+  Ordinary uncertainty (probabilities near 0.5) is never an abstention.
+- **One decision per event.** The envelope is inserted into SQLite (`PRIMARY KEY(session_id, event_id)`, `INSERT OR IGNORE`)
+  before any network call; every retry and every restart resends the stored bytes. 2xx without `receipt_id` is not
+  "accepted". 401/403/404/409/413/422 are terminal (logged, never retried); 429/5xx/transport retry until the event
+  deadline, honouring `Retry-After`. Verified by crash-before-send and crash-after-send restart tests.
+- **Serving guard (from D5).** The registry model is used only if `trained_through <= as_of` and sklearn/numpy/pandas versions
+  match the manifest; otherwise a fallback is fitted on the visible bars and stored under `state/fallback/` with a real hash.
+- **Evidence is a separate path.** The agent only writes to a durable outbox; `EvidenceWorker` uploads from its own thread,
+  retries transients, and expires items after `evidence_deadline_utc`. A broken evidence endpoint cannot delay a prediction.
+- **Offline.** `DATA_MODE=offline` uses an in-process `OfflineSource` (one OPEN event for the CSV's last bar, next weekday as an
+  explicit approximation); it opens no sockets and sends no central evidence.
+- **Retraining ownership.** The agent calls the injected `Retrainer` on a single worker thread, records
+  RETRAIN_REQUESTED/TRAIN/QUALITY_CHECK/PROMOTE|REJECT, reloads the registry on promotion, and re-requests a blocked
+  attempt with its original trigger on later events.
