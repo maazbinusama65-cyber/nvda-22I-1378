@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Multi-stage: build deps into a venv, copy only the venv + source into a slim non-root runtime.
 FROM python:3.12-slim AS builder
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10
 RUN python -m venv /opt/venv
 COPY requirements.txt /tmp/requirements.txt
 RUN /opt/venv/bin/pip install -r /tmp/requirements.txt
@@ -27,16 +27,17 @@ CMD ["python", "-m", "nvda.api"]
 
 # MLflow tracking server (sqlite backend + artifact volume): docker compose build mlflow
 FROM python:3.12-slim AS mlflow
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONUNBUFFERED=1
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONUNBUFFERED=1 MLFLOW_ALLOW_FILE_STORE=true
 RUN pip install "mlflow>=3,<4" \
- && useradd --uid 10002 --create-home --shell /usr/sbin/nologin mlflow \
- && mkdir -p /mlflow && chown mlflow:mlflow /mlflow
-USER mlflow
-WORKDIR /mlflow
+ && useradd --uid 10001 --create-home --shell /usr/sbin/nologin nvda \
+ && mkdir -p /state && chown nvda:nvda /state
+USER nvda
+WORKDIR /state
 EXPOSE 5000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4).status == 200 else 1)"
 CMD ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", \
-     "--backend-store-uri", "sqlite:////mlflow/mlflow.db", \
-     "--artifacts-destination", "/mlflow/artifacts", "--serve-artifacts", \
+     "--backend-store-uri", "file:///state/mlruns", "--default-artifact-root", "file:///state/mlruns", \
      "--allowed-hosts", "*"]
+# NOTE: serves the app's file store (src/nvda/agent/runtime.py hardcodes <STATE_DIR>/mlruns). A sqlite backend
+# needs the app to honour an MLFLOW_TRACKING_URI env var (Phase 4 follow-up).
