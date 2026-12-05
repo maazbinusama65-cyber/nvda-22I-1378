@@ -68,7 +68,7 @@ justified in [DECISIONS.md](DECISIONS.md).
 
 ### Live deployment (Render)
 
-- **URL:** _to be filled in once the Render service exists_ (Render assigns `https://<service>.onrender.com`).
+- **URL:** https://nvda-22i-1378.onrender.com (`/health`, `/ready`, `/prediction/latest`, `/metrics`, `/agent/status`; settings popup on `/`).
 - Deploy with **New > Blueprint** on this repo; `render.yaml` builds the same `Dockerfile` (default `app` stage) with a
   persistent disk at `/state`. The dev dataset is baked into the image, so a fresh disk trains its first model on start.
 - The service starts in `offline` mode. The instructor opens the home page (`/`), clicks **Replay settings**, enters
