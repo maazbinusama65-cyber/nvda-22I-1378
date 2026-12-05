@@ -1,0 +1,111 @@
+# One command, both modes (only .env changes):  docker compose up --build -d
+# Secrets come from the git-ignored .env at runtime; nothing secret is written into this file or any image.
+name: nvda
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  app:
+    build: { context: ., target: app }
+    <<: *restart
+    ports: ["8000:8000"]
+    environment:
+      ROLL_NO: ${ROLL_NO:-}
+      DATA_MODE: ${DATA_MODE:-offline}
+      DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
+      MARKET_API_URL: ${MARKET_API_URL:-}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      SESSION_ID: ${SESSION_ID:-}
+      POLL_SECONDS: ${POLL_SECONDS:-5}
+      BARS_LIMIT: ${BARS_LIMIT:-750}
+      EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      STATE_DIR: /state
+    volumes:
+      - app_state:/state
+      - app_evidence:${EVIDENCE_PATH:-/evidence}
+      - ${DEV_CSV:-./data/raw/nvda.csv}:${DATASET_PATH:-/data/nvda.csv}:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  mlflow:
+    build: { context: ., target: mlflow }
+    <<: *restart
+    ports: ["5000:5000"]
+    volumes: [app_state:/state]
+    depends_on: [app]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    <<: *restart
+    ports: ["9090:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    depends_on: [alertmanager]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    <<: *restart
+    ports: ["9093:9093"]
+    # Renders the Slack receiver at start from env (token goes to a tmpfs file, never into the config).
+    entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
+    environment:
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_CHANNEL: ${SLACK_CHANNEL:-}
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    tmpfs: [/run/secrets-rendered]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    <<: *restart
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [prometheus]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  app_state:
+  app_evidence:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:

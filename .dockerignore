@@ -1,0 +1,16 @@
+.git
+.venv
+.env
+.env.*
+!.env.example
+.dvc/cache
+dvc-remote
+data
+mlruns
+__pycache__
+*.pyc
+.pytest_cache
+.claude
+tests
+evidence
+monitoring

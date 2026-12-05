@@ -1,0 +1,7 @@
+# DEV ONLY: swaps the app for the metrics stub so monitoring/alerting can be demonstrated on demand.
+#   docker compose -f compose.yaml -f compose.stub.yaml up --build -d
+services:
+  app:
+    command: ["python", "/dev-stub/stub_exporter.py"]
+    volumes: !override
+      - ./monitoring/dev:/dev-stub:ro
