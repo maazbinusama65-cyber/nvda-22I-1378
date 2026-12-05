@@ -17,16 +17,17 @@ trading product.
 | Promotion gate, model registry, rollback, MLflow-tracked training | **working**, unit-tested | `src/nvda/model/gate.py`, `registry.py`, `lifecycle.py`, `evidence/promotions.jsonl`, `evidence/mlflow_runs.json` |
 | Evidence export and submission verification scripts | **working**, unit-tested | `scripts/export_evidence.py`, `scripts/verify_submission.py` |
 | FastAPI service (`/health /ready /prediction/latest /metrics /agent/status`), agent loop with persist-before-send idempotent submission, central evidence outbox, mock market | **working**, tested (287 tests, 95% coverage); one rehearsal against the mock market produced 3 events, predictions, receipts and snapshots | `src/nvda/api/`, `src/nvda/agent/`, `src/nvda/mock_market/`, `tests/agent/`, `tests/api/`, DECISIONS D8 |
-| Drift detection and automatic retraining wiring | *pending (Phase 5, PR #3 not merged)*; the agent has the hooks (`DriftChecker`, `Retrainer`) but only no-op implementations on `main` | none yet |
-| Dockerfile, Docker Compose stack, Prometheus/Grafana/Alertmanager, Slack alerts | *pending (Phase 6)* | none yet |
-| GitHub Actions CI (tests with 80% coverage gate; image job skips until a Dockerfile exists) | **working** (workflow merged, CI green) | `.github/workflows/ci.yml` |
-| Versioned image publication to GHCR | *pending (needs the Dockerfile)* | none yet |
+| Drift detection (feature PSI+KS, performance Brier) and automatic retrain controller wired into the agent | **working**, tested (DECISIONS D9, D10); feature drift is detectable for roughly 60 sessions after a shift and then fades (see Limitations) | `src/nvda/drift.py`, `src/nvda/retrain.py`, `tests/` |
+| Dockerfile and Compose stack (app, MLflow, Prometheus, Alertmanager, Grafana; named volumes, healthchecks) | **working**: the five services were observed `healthy` and `/ready` returned `model_version nvda-v1` on a stack started by the Phase 6 session; I did not build it fresh myself | `Dockerfile`, `compose.yaml`, `monitoring/` |
+| Prometheus alert rules, provisioned Grafana dashboard, Alertmanager to Slack via bot token | **working**, delivery evidenced with a forced drift alert (notifications sent, zero failed; the message was not read back from Slack by API) | `monitoring/`, `evidence/slack_alert_delivery.md` |
+| GitHub Actions CI (tests with 80% coverage gate; image build job) | **working** (workflow merged, CI green) | `.github/workflows/ci.yml` |
+| Versioned image publication to GHCR | *unverified*: the workflow has a publish job, but I have not seen a published package | `.github/workflows/ci.yml` |
 | Individualized exercise (`challenge.md`) | *not yet issued/answered* | scaffold only |
 
 ## Quick start
 
 Prerequisites: Python 3.12+, Git, DVC (installed by `requirements.txt`). Docker is needed only for the compose
-stack (pending).
+stack.
 
 ```powershell
 python -m venv .venv
@@ -40,13 +41,22 @@ make api                 # the service on :8000 (config from environment, see .e
 
 ### Offline vs replay
 
-The service runs today as `python -m nvda.api` (with `DATA_MODE` from the environment). The Compose stack that
-wraps it is **pending (Phase 6)**; both modes are meant to use the same command, with `DATA_MODE` as the only switch:
+The service also runs as `python -m nvda.api` (with `DATA_MODE` from the environment). The Compose stack wraps it;
+both modes use the same command, with `DATA_MODE` as the only switch:
 
 ```powershell
 copy .env.example .env   # .env is git-ignored; fill it in locally, never commit it
 docker compose up --build -d
 ```
+
+Services and host ports: app `:8000` (`/health /ready /prediction/latest /metrics /agent/status`), MLflow `:5000`,
+Prometheus `:9090`, Alertmanager `:9093`, Grafana `:3000`. State and evidence live in the named volumes
+`app_state` and `app_evidence`, so `docker compose down` (without `-v`) keeps them.
+
+**Slack alerts.** Alertmanager posts with the bot token through `chat.postMessage`, so it needs `SLACK_BOT_TOKEN`
+and `SLACK_CHANNEL` (a channel the bot is invited to) in `.env`. The entrypoint writes the token to a tmpfs file
+and the config references it via `credentials_file`; it is never in an image, in `compose.yaml` or in Git.
+`SLACK_APP_TOKEN` (Socket Mode) is not needed by Alertmanager.
 
 - `DATA_MODE=offline`: reads the local CSV (one OPEN event for its last bar), never contacts the instructor API,
   sends no central evidence, needs no credentials.
@@ -58,10 +68,10 @@ justified in [DECISIONS.md](DECISIONS.md).
 
 ## Architecture
 
-Planned shape (full diagram in [PLAN.md](PLAN.md)): one FastAPI service with an agent loop, SQLite state, MLflow,
-Prometheus to Alertmanager to Slack, and Grafana, all under one Compose file. Built on `main` today: the FastAPI
-service and agent loop (SQLite state, JSONL evidence under `EVIDENCE_PATH`), the mock market and the model/data
-core below. Prometheus metrics render from `/metrics`, but nothing scrapes them until Phase 6.
+One FastAPI service with an agent loop (SQLite state, JSONL evidence under `EVIDENCE_PATH`), MLflow, Prometheus
+to Alertmanager to Slack, and Grafana, all under one Compose file (original diagram in [PLAN.md](PLAN.md)). The
+agent checks drift on each event and hands alerts to a retrain controller that trains off the polling thread and
+goes through the promotion gate.
 
 The model and data core the service sits on:
 
@@ -135,10 +145,16 @@ and webhook URLs. It exits non-zero on any failure and never prints a matched va
 - **No guarantee of returns.** Nothing here is investment advice; do not trade on these outputs.
 - **Data availability and quality.** Predictions depend on the instructor's feed; malformed or late data leads to
   abstention or a missed event by design, once the agent exists.
-- **Drift.** Markets change regime. Drift detection and automatic retraining are *pending* (Phase 5); today only the
-  gate, registry and agent hooks exist, and v2 is a simulation, not observed drift.
+- **Drift.** Markets change regime. Feature drift compares the newest 60 sessions with the 250 before them, so a
+  shift becomes detectable only after about 60 sessions of the new regime and **fades once the shift fills the
+  reference window**. A slow volatility-only creep is not alarmed. Thresholds were calibrated only on stable data
+  (DECISIONS D9). v2 is a simulation, not observed drift, and no real drift has been observed.
 - **Pickle/library coupling.** A saved model is tied to its scikit-learn version; the agent's serving guard fits a
   fallback from the visible bars instead of loading on a mismatch or when `trained_through > as_of` (DECISIONS D8).
 - **Rehearsal only.** The agent has run end to end only against my own mock market, not against the instructor's
-  API, and the mock's data is simulated. No replay has happened yet.
+  API, and the mock's data is simulated. No replay has happened yet, so there is no committed
+  `predictions.jsonl` / `agent_events.jsonl` / `agent_receipts.jsonl` evidence; `export_evidence.py` produces it
+  after a run.
+- **Slack proof is indirect.** The delivery evidence shows Alertmanager sent notifications with zero failures; the
+  message was not read back from Slack through an API.
 - **Scaling.** Replay state is per instance (one decision per event); the stack is not designed for horizontal scale.

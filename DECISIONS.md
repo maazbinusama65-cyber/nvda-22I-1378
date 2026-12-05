@@ -160,3 +160,6 @@ raised when >= 2 of the 3 drift AND the daily return is one of them. Minimum sam
   talking to the mock market (3 events). It exports the three agent logs, `snapshots/<session>/`, and the serving
   model's manifest read from `registry/current.json` -> `versions/<v>/model.json` (the agent writes no
   `model_manifest.json`). That output used simulated data and is deliberately not committed as replay evidence.
+- Scanner false positive (found when Phase 6 merged): the bearer-token pattern let whitespace include a newline, so the
+  Alertmanager config line `type: Bearer` followed by `credentials_file:` matched. The separator is now spaces or
+  tabs only, with a regression test, instead of exempting `monitoring/` from the scan.

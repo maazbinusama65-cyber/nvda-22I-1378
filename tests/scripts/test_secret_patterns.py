@@ -19,6 +19,7 @@ def test_detects_secret_shapes(secret):
     "MARKET_API_TOKEN=            # individual private token",
     "SLACK_WEBHOOK_URL=",
     "Authorization: Bearer <token>",
+    "type: Bearer" + chr(10) + "            credentials_file: /run/secrets-rendered/slack",
     "use the xoxb- prefix for bot tokens",
     "plain prose about tokens",
 ])
